@@ -1,0 +1,28 @@
+services:
+  redis:
+    image: redis:7
+    container_name: redis-sliding-window
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  redis-init:
+    image: redis:7
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./src/main/resources/sliding-window.lua:/scripts/sliding-window.lua:ro
+    entrypoint: ["sh", "-c"]
+    command: ["redis-cli -e -h redis -x FUNCTION LOAD REPLACE < /scripts/sliding-window.lua"]
+    restart: "no"
+
+volumes:
+  redis-data:
